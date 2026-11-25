@@ -1,0 +1,4 @@
+order_id,customer_ref,status,required_by
+SO-5001,CUST-101,open,2026-11-27
+SO-5002,CUST-102,open,2026-11-28
+SO-5003,CUST-103,cancelled,2026-11-27

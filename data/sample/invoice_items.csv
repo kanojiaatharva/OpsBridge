@@ -1,0 +1,2 @@
+invoice_id,line_number,sku,quantity,unit_price
+INV-882,1,DOCK-204,120,1250.00

@@ -1,0 +1,16 @@
+SYNTHETIC SAMPLE INVOICE
+Invoice: INV-882
+Supplier: SUP-001 / Apex Components Pvt Ltd
+Purchase Order: PO-1042
+Invoice date: 2026-11-25
+Currency: INR
+
+Line 1
+SKU: DOCK-204
+Description: USB-C Docking Station
+Quantity: 120
+Unit price: 1250.00
+
+Subtotal before taxes and freight: 150000.00
+
+This is fictional data created for the OpsBridge demo.

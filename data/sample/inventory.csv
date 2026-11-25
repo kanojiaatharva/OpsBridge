@@ -1,0 +1,3 @@
+inventory_id,sku,warehouse_id,available_qty,updated_at
+INV-STOCK-001,DOCK-204,WH-HYD-01,18,2026-11-25T09:00:00+05:30
+INV-STOCK-002,SSD-512,WH-HYD-01,80,2026-11-25T09:00:00+05:30

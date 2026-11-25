@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: opsbridge-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: opsbridge
+      POSTGRES_USER: opsbridge
+      POSTGRES_PASSWORD: opsbridge_local_only
+    ports:
+      - "5432:5432"
+    volumes:
+      - opsbridge_pgdata:/var/lib/postgresql/data
+      - ./backend/sql/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opsbridge -d opsbridge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  opsbridge_pgdata:

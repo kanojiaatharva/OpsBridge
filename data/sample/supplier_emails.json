@@ -1,0 +1,22 @@
+[
+  {
+    "message_id": "MSG-9001",
+    "supplier_id": "SUP-001",
+    "related_po_id": "PO-1042",
+    "received_at": "2026-11-25T10:10:00+05:30",
+    "from": "ops@apexcomponents.example",
+    "subject": "Updated dispatch timeline for PO-1042",
+    "body": "Hello Northstar team, dispatch for PO-1042 is delayed due to a component availability issue. Our revised estimated arrival date is 29 November 2026, rather than 26 November 2026. Please confirm whether a partial shipment would help. Regards, Apex Components Operations.",
+    "synthetic": true
+  },
+  {
+    "message_id": "MSG-9002",
+    "supplier_id": "SUP-002",
+    "related_po_id": "PO-1043",
+    "received_at": "2026-11-24T16:20:00+05:30",
+    "from": "supply@voltedge.example",
+    "subject": "PO-1043 acknowledgement",
+    "body": "We acknowledge PO-1043. Current expected arrival remains 30 November 2026.",
+    "synthetic": true
+  }
+]

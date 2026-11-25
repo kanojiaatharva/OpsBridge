@@ -1,0 +1,2 @@
+invoice_id,supplier_id,po_id,invoice_date,currency,source_file
+INV-882,SUP-001,PO-1042,2026-11-25,INR,INV-882.txt
