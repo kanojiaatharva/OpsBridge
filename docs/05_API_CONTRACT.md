@@ -4,11 +4,37 @@ Base path: `/api/v1`
 Content type: `application/json`  
 All IDs are opaque strings. Dates use ISO 8601 (`YYYY-MM-DD`); timestamps use ISO 8601 with timezone.
 
-## Starter endpoint
+## Implemented endpoints
 
-### `GET /health`
+The running API retains the legacy root health path and exposes the application endpoints under `/api/v1`.
 
-Returns application health. This exists in the starter scaffold and is not a full dependency/readiness check.
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Legacy process health |
+| `GET` | `/api/v1/health` | Versioned health |
+| `POST` | `/api/v1/login` | Create a signed demo session |
+| `POST` | `/api/v1/seed/import` | Validate and idempotently import the bundled sample dataset |
+| `POST` | `/api/v1/ingestion/import` | Alias for the bundled sample import |
+| `GET` | `/api/v1/overview` | Operations metrics |
+| `GET` | `/api/v1/exceptions` | Filter and list detected exceptions |
+| `GET` | `/api/v1/exceptions/{exception_id}` | Exception details and source evidence |
+| `POST` | `/api/v1/investigations` | Create an investigation |
+| `GET` | `/api/v1/investigations/{investigation_id}` | Retrieve an investigation |
+| `POST` / `GET` | `/api/v1/actions` | Create a pending proposal and list proposals |
+| `GET` | `/api/v1/actions/{action_id}` | Retrieve a proposal |
+| `POST` | `/api/v1/actions/{action_id}/decision` | Approve or reject a pending action |
+| `POST` | `/api/v1/actions/{action_id}/execute` | Execute an approved action in the sandbox |
+| `GET` | `/api/v1/audit-logs` | Read server-recorded audit events |
+
+Most application routes require a bearer token from `/api/v1/login`. `operator` may decide and execute actions; `viewer` is read-only. Identity and role are derived from the signed session, not request-body fields. Demo credentials and authentication are for local demonstration only.
+
+The dashboard uses `/api/v1/ingestion/import`; `/api/v1/seed/import` remains available for compatibility.
+
+## Health endpoints
+
+### `GET /health` and `GET /api/v1/health`
+
+Returns process health; it is not a full dependency/readiness check.
 
 ```json
 {
@@ -18,13 +44,11 @@ Returns application health. This exists in the starter scaffold and is not a ful
 }
 ```
 
-## Planned MVP endpoints
-
-### `GET /overview`
+### `GET /api/v1/overview`
 
 Returns high-level KPI counts and last refresh time.
 
-### `GET /exceptions`
+### `GET /api/v1/exceptions`
 
 Query parameters: `status`, `type`, `severity`, `sku`, `limit`, `offset`.
 
@@ -36,18 +60,21 @@ Example response:
     {
       "exception_id": "EXC-STOCK-DOCK-204",
       "type": "STOCK_SHORTAGE",
+      "rule_id": "stock_shortage.v1",
       "severity": "high",
       "status": "open",
       "entity_refs": ["DOCK-204", "SO-5001", "SO-5002"],
       "summary": "Open demand exceeds available inventory by 24 units.",
-      "evidence_ids": ["EV-INV-001", "EV-ORD-001"]
+      "evidence_ids": ["EV-INV-001", "EV-ORD-001"],
+      "created_at": "2026-11-25T10:30:00+00:00",
+      "updated_at": "2026-11-25T10:30:00+00:00"
     }
   ],
   "total": 1
 }
 ```
 
-### `POST /investigations`
+### `POST /api/v1/investigations`
 
 Request:
 
@@ -80,7 +107,7 @@ Response shape (validate with Pydantic in implementation):
 }
 ```
 
-### `POST /actions`
+### `POST /api/v1/actions`
 
 Creates a **pending** action proposal. It does not execute anything.
 
@@ -96,7 +123,7 @@ Creates a **pending** action proposal. It does not execute anything.
 }
 ```
 
-### `POST /actions/{action_id}/decision`
+### `POST /api/v1/actions/{action_id}/decision`
 
 Request:
 
@@ -109,11 +136,11 @@ Request:
 
 Only an authenticated user with the required role may approve. The backend verifies action status and authorisation. The client cannot pass `approved_by` or set `executed` directly.
 
-### `POST /actions/{action_id}/execute`
+### `POST /api/v1/actions/{action_id}/execute`
 
 Executes an approved action against the sandbox adapter only. Enforce idempotency and record the resulting sandbox reference.
 
-### `GET /audit-logs`
+### `GET /api/v1/audit-logs`
 
 Filter by `action_id`, `actor_id`, `event_type` and time range.
 

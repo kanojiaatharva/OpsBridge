@@ -1,21 +1,26 @@
-# Frontend starter notes
+# OpsBridge frontend
 
-Recommended stack: React + TypeScript + Vite + Tailwind CSS.
+React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, Recharts and Lucide build the operations dashboard.
 
-Suggested screens:
+## Run locally
 
-```text
-src/
-├── app/                 # router, providers
-├── components/          # shared UI components
-├── features/
-│   ├── overview/
-│   ├── exceptions/
-│   ├── investigations/
-│   ├── actions/
-│   └── audit/
-├── lib/                 # typed API client
-└── types/               # API response types
+Start the backend first (see the root [README](../README.md)), then:
+
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
 
-Build the screens in this order: Overview → Exceptions → Investigation/Evidence → Action Approval → Audit Trail. Keep all API calls in a typed client module; do not place business calculations or approval rules in the browser.
+Open the Vite URL printed in the terminal. The default API base is `http://127.0.0.1:8000/api/v1`; set `VITE_API_BASE_URL` to override it.
+
+Demo sign-in: `operator` / `operator`. The `viewer` / `viewer` account can inspect data but is not authorised for operator decisions.
+
+## Validate
+
+```powershell
+npm test
+npm run build
+```
+
+All business calculations and action authorization remain on the backend. The browser only submits investigation and action requests, renders returned evidence and displays server-recorded state.

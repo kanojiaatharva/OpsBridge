@@ -1,7 +1,5 @@
--- OpsBridge starter schema (PostgreSQL).
--- Review and extend this migration as the API implementation grows.
-CREATE EXTENSION IF NOT EXISTS vector;
-
+-- PostgreSQL schema equivalent to the SQLAlchemy MVP models.
+-- No vector extension is required; the local SQLite schema is created by the app.
 CREATE TABLE IF NOT EXISTS suppliers (
     supplier_id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -80,6 +78,7 @@ CREATE TABLE IF NOT EXISTS supplier_messages (
     supplier_id TEXT NOT NULL REFERENCES suppliers(supplier_id),
     related_po_id TEXT REFERENCES purchase_orders(po_id),
     received_at TIMESTAMPTZ NOT NULL,
+    sender TEXT,
     subject TEXT NOT NULL,
     body TEXT NOT NULL,
     source_system TEXT NOT NULL DEFAULT 'synthetic_seed'
@@ -91,9 +90,11 @@ CREATE TABLE IF NOT EXISTS exceptions (
     severity TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'open',
     summary TEXT NOT NULL,
+    rule_id TEXT NOT NULL,
     entity_refs JSONB NOT NULL DEFAULT '[]'::jsonb,
     calculation JSONB NOT NULL DEFAULT '{}'::jsonb,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS evidence (
@@ -106,15 +107,25 @@ CREATE TABLE IF NOT EXISTS evidence (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS investigations (
+    investigation_id TEXT PRIMARY KEY,
+    question TEXT NOT NULL,
+    status TEXT NOT NULL,
+    result JSONB NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS action_proposals (
     action_id TEXT PRIMARY KEY,
+    investigation_id TEXT REFERENCES investigations(investigation_id),
     action_type TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     target_ref TEXT,
     payload JSONB NOT NULL,
     created_by TEXT NOT NULL,
     approved_by TEXT,
-    idempotency_key TEXT UNIQUE,
+    idempotency_key TEXT NOT NULL UNIQUE,
     execution_result JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     decided_at TIMESTAMPTZ,
@@ -139,3 +150,4 @@ CREATE INDEX IF NOT EXISTS idx_inventory_sku ON inventory(sku);
 CREATE INDEX IF NOT EXISTS idx_supplier_messages_po ON supplier_messages(related_po_id);
 CREATE INDEX IF NOT EXISTS idx_exceptions_status ON exceptions(status);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at);

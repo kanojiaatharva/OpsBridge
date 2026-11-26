@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -17,8 +17,14 @@ from app.models import (
     SalesOrder,
     SupplierMessage,
 )
+from app.utils import utc_iso
 
 OPEN_ORDER_STATUSES = {"open", "confirmed", "processing"}
+RULE_IDS = {
+    "STOCK_SHORTAGE": "stock_shortage.v1",
+    "SUPPLIER_DELAY": "supplier_delay.v1",
+    "INVOICE_MISMATCH": "invoice_mismatch.v1",
+}
 
 
 def _message_eta(message: SupplierMessage) -> date | None:
@@ -27,7 +33,7 @@ def _message_eta(message: SupplierMessage) -> date | None:
     ):
         value = match.group(1)
         try:
-            return date.fromisoformat(value) if "-" in value else date.strptime(value, "%d %B %Y")
+            return date.fromisoformat(value) if "-" in value else datetime.strptime(value, "%d %B %Y").date()
         except ValueError:
             continue
     return None
@@ -59,7 +65,7 @@ def rebuild_exceptions(db: Session) -> None:
     db.query(ExceptionRecord).delete()
     db.flush()
 
-    products = {p.sku for p in db.execute(select(Inventory.sku).distinct()).all()}
+    products = set(db.scalars(select(Inventory.sku).distinct()).all())
     for sku in products:
         inventory_rows = db.scalars(select(Inventory).where(Inventory.sku == sku)).all()
         available = sum(row.available_qty for row in inventory_rows)
@@ -91,16 +97,23 @@ def rebuild_exceptions(db: Session) -> None:
                 severity="high",
                 status="open",
                 summary=f"Open demand exceeds available inventory by {shortage} units.",
+                rule_id=RULE_IDS["STOCK_SHORTAGE"],
                 entity_refs=refs,
                 calculation=calculation,
             )
         )
-        _evidence(db, exception_id, f"EV-{sku}-INV", "inventory", ",".join(r.inventory_id for r in inventory_rows),
-                  f"{available} units available for {sku}.", {"available": available})
+        db.flush()
+        for inventory_row in inventory_rows:
+            _evidence(
+                db, exception_id, f"EV-{sku}-INV-{inventory_row.inventory_id}", "inventory",
+                inventory_row.inventory_id,
+                f"{inventory_row.available_qty} units available at {inventory_row.warehouse_id}.",
+                {"available_qty": inventory_row.available_qty, "warehouse_id": inventory_row.warehouse_id},
+            )
         for item, order in open_rows:
             _evidence(
-                db, exception_id, f"EV-{sku}-{order.order_id}", "sales_order",
-                order.order_id, f"{item.quantity} units required by {order.required_by.isoformat()}.",
+                db, exception_id, f"EV-{sku}-{order.order_id}-{item.line_number}", "sales_order",
+                f"{order.order_id}:{item.line_number}", f"{item.quantity} units required by {order.required_by.isoformat()}.",
                 {"quantity": item.quantity, "required_by": order.required_by.isoformat()},
             )
 
@@ -133,10 +146,12 @@ def rebuild_exceptions(db: Session) -> None:
                 severity="high",
                 status="open",
                 summary=f"{po.po_id} is expected {calculation['delay_days']} days later than its promised arrival.",
+                rule_id=RULE_IDS["SUPPLIER_DELAY"],
                 entity_refs=refs,
                 calculation=calculation,
             )
         )
+        db.flush()
         _evidence(
             db, exception_id, f"EV-{po.po_id}-PO", "purchase_order", po.po_id,
             f"Promised arrival {po.promised_arrival.isoformat()}; revised ETA {revised.isoformat()}.",
@@ -144,7 +159,7 @@ def rebuild_exceptions(db: Session) -> None:
         )
         if message:
             _evidence(db, exception_id, f"EV-{po.po_id}-MSG", "supplier_message", message.message_id,
-                      message.body, {"received_at": message.received_at.isoformat()})
+                      message.body, {"received_at": utc_iso(message.received_at)})
 
     for invoice in db.scalars(select(Invoice).where(Invoice.po_id.is_not(None))).all():
         po = db.get(PurchaseOrder, invoice.po_id)
@@ -187,14 +202,16 @@ def rebuild_exceptions(db: Session) -> None:
                     status="open",
                     summary=f"{invoice.invoice_id} differs from {po.po_id} for {invoice_line.sku}: "
                     f"{invoice.currency} {price_delta} per unit.",
+                    rule_id=RULE_IDS["INVOICE_MISMATCH"],
                     entity_refs=[invoice.invoice_id, po.po_id, invoice_line.sku],
                     calculation=calculation,
                 )
             )
-            _evidence(db, exception_id, f"EV-{invoice.invoice_id}-INV", "invoice_item",
+            db.flush()
+            _evidence(db, exception_id, f"EV-{invoice.invoice_id}-INV-{invoice_line.line_number}", "invoice_item",
                       f"{invoice.invoice_id}:{invoice_line.line_number}",
                       f"Invoice unit price {invoice_line.unit_price}; quantity {invoice_line.quantity}.", calculation)
-            _evidence(db, exception_id, f"EV-{invoice.invoice_id}-PO", "purchase_order_item",
+            _evidence(db, exception_id, f"EV-{invoice.invoice_id}-PO-{po_line.line_number}", "purchase_order_item",
                       f"{po.po_id}:{po_line.line_number}",
                       f"PO unit price {po_line.unit_price}; quantity {po_line.quantity}.", calculation)
     db.flush()
